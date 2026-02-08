@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huffman Coding - Data Compression</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>📊 Huffman Coding Data Compression</h1>
+            <p class="subtitle">Compress text using optimal binary encoding</p>
+        </header>
+
+        <!-- Input Section -->
+        <section class="input-section">
+            <h2>Enter Text to Compress</h2>
+            <textarea id="inputText" placeholder="Type or paste your text here..." rows="8"></textarea>
+            
+            <div class="button-group">
+                <button id="compressBtn" class="btn btn-primary">🗜️ Compress</button>
+                <button id="decompressBtn" class="btn btn-secondary" disabled>🔄 Decompress</button>
+                <button id="clearBtn" class="btn btn-clear">🗑️ Clear</button>
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section id="resultsSection" class="results-section" style="display: none;">
+            <h2>Compression Results</h2>
+            
+            <!-- Statistics Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Original Size</h3>
+                    <p id="originalSize" class="stat-value">0 bits</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Compressed Size</h3>
+                    <p id="compressedSize" class="stat-value">0 bits</p>
+                </div>
+                <div class="stat-card highlight">
+                    <h3>Compression Ratio</h3>
+                    <p id="compressionRatio" class="stat-value">0%</p>
+                </div>
+            </div>
+
+            <!-- Frequency Table -->
+            <div class="result-box">
+                <h3>📈 Character Frequency Table</h3>
+                <div id="frequencyTable" class="table-container"></div>
+            </div>
+
+            <!-- Huffman Codes -->
+            <div class="result-box">
+                <h3>🔐 Huffman Codes</h3>
+                <div id="huffmanCodes" class="table-container"></div>
+            </div>
+
+            <!-- Compressed Binary Output -->
+            <div class="result-box">
+                <h3>💾 Compressed Binary Output</h3>
+                <div id="compressedOutput" class="binary-output"></div>
+            </div>
+
+            <!-- Decompressed Text -->
+            <div id="decompressedSection" class="result-box" style="display: none;">
+                <h3>✅ Decompressed Text</h3>
+                <div id="decompressedText" class="decompressed-output"></div>
+            </div>
+        </section>
+
+        <!-- Algorithm Explanation -->
+        <section class="info-section">
+            <h2>ℹ️ How Huffman Coding Works</h2>
+            <div class="info-content">
+                <ol>
+                    <li><strong>Frequency Analysis:</strong> Count occurrence of each character in the text.</li>
+                    <li><strong>Build Priority Queue:</strong> Create nodes for each character with their frequencies.</li>
+                    <li><strong>Construct Huffman Tree:</strong> Repeatedly combine two lowest frequency nodes until one root remains.</li>
+                    <li><strong>Generate Codes:</strong> Traverse tree - left branch = '0', right branch = '1'.</li>
+                    <li><strong>Encode Text:</strong> Replace each character with its Huffman code.</li>
+                    <li><strong>Result:</strong> Frequently used characters get shorter codes, achieving compression!</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <p>Built with Python Flask | Huffman Coding Algorithm</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Store compressed data and codes for decompression
+        let compressedData = null;
+        let huffmanCodes = null;
+
+        // DOM Elements
+        const inputText = document.getElementById('inputText');
+        const compressBtn = document.getElementById('compressBtn');
+        const decompressBtn = document.getElementById('decompressBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const resultsSection = document.getElementById('resultsSection');
+        const decompressedSection = document.getElementById('decompressedSection');
+
+        // Compress Button Click Handler
+        compressBtn.addEventListener('click', async () => {
+            const text = inputText.value.trim();
+            
+            if (!text) {
+                alert('Please enter some text to compress!');
+                return;
+            }
+
+            try {
+                // Show loading state
+                compressBtn.disabled = true;
+                compressBtn.textContent = '⏳ Compressing...';
+
+                // Send compression request
+                const response = await fetch('/compress', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Compression failed');
+                }
+
+                const result = await response.json();
+
+                // Store for decompression
+                compressedData = result.compressed;
+                huffmanCodes = result.codes;
+
+                // Display results
+                displayResults(result);
+
+                // Enable decompress button
+                decompressBtn.disabled = false;
+
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                compressBtn.disabled = false;
+                compressBtn.textContent = '🗜️ Compress';
+            }
+        });
+
+        // Decompress Button Click Handler
+        decompressBtn.addEventListener('click', async () => {
+            try {
+                decompressBtn.disabled = true;
+                decompressBtn.textContent = '⏳ Decompressing...';
+
+                const response = await fetch('/decompress', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        compressed: compressedData,
+                        codes: huffmanCodes
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Decompression failed');
+                }
+
+                const result = await response.json();
+
+                // Display decompressed text
+                document.getElementById('decompressedText').textContent = result.original_text;
+                decompressedSection.style.display = 'block';
+
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                decompressBtn.disabled = false;
+                decompressBtn.textContent = '🔄 Decompress';
+            }
+        });
+
+        // Clear Button Click Handler
+        clearBtn.addEventListener('click', () => {
+            inputText.value = '';
+            resultsSection.style.display = 'none';
+            decompressedSection.style.display = 'none';
+            decompressBtn.disabled = true;
+            compressedData = null;
+            huffmanCodes = null;
+        });
+
+        // Display Results Function
+        function displayResults(result) {
+            // Show results section
+            resultsSection.style.display = 'block';
+            decompressedSection.style.display = 'none';
+
+            // Display statistics
+            document.getElementById('originalSize').textContent = `${result.original_size} bits`;
+            document.getElementById('compressedSize').textContent = `${result.compressed_size} bits`;
+            document.getElementById('compressionRatio').textContent = `${result.compression_ratio}%`;
+
+            // Display frequency table
+            displayFrequencyTable(result.frequency);
+
+            // Display Huffman codes
+            displayHuffmanCodes(result.codes);
+
+            // Display compressed binary
+            document.getElementById('compressedOutput').textContent = result.compressed;
+
+            // Scroll to results
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Display Frequency Table
+        function displayFrequencyTable(frequency) {
+            const container = document.getElementById('frequencyTable');
+            
+            // Sort by frequency (descending)
+            const sorted = Object.entries(frequency).sort((a, b) => b[1] - a[1]);
+            
+            let html = '<table><thead><tr><th>Character</th><th>Frequency</th></tr></thead><tbody>';
+            
+            sorted.forEach(([char, freq]) => {
+                const displayChar = char === ' ' ? '(space)' : char === '\n' ? '(newline)' : char === '\t' ? '(tab)' : char;
+                html += `<tr><td class="char">${escapeHtml(displayChar)}</td><td>${freq}</td></tr>`;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // Display Huffman Codes
+        function displayHuffmanCodes(codes) {
+            const container = document.getElementById('huffmanCodes');
+            
+            // Sort by code length, then alphabetically
+            const sorted = Object.entries(codes).sort((a, b) => {
+                if (a[1].length !== b[1].length) {
+                    return a[1].length - b[1].length;
+                }
+                return a[0].localeCompare(b[0]);
+            });
+            
+            let html = '<table><thead><tr><th>Character</th><th>Huffman Code</th><th>Bits</th></tr></thead><tbody>';
+            
+            sorted.forEach(([char, code]) => {
+                const displayChar = char === ' ' ? '(space)' : char === '\n' ? '(newline)' : char === '\t' ? '(tab)' : char;
+                html += `<tr><td class="char">${escapeHtml(displayChar)}</td><td class="code">${code}</td><td>${code.length}</td></tr>`;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // Utility function to escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
